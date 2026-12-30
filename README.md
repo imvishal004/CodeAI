@@ -1,4 +1,4 @@
-# 🐛 DebugSphere — AI-Powered Cloud Code Execution & Debugging Platform
+# 🐛 CodeAI — AI-Powered Cloud Code Execution & Debugging Platform
 
 > Write, run, and debug code in the cloud with automatic AI-powered error analysis.
 > Supports Python, Java, C++, and JavaScript — all inside secure isolated containers.
@@ -37,11 +37,11 @@
 
 ## 🌐 Overview
 
-**DebugSphere** is a production-ready cloud code execution platform similar to
+**CodeAI** is a production-ready cloud code execution platform similar to
 HackerRank or Replit — but with a built-in AI debugging assistant powered by
 **NVIDIA NIM (openai/gpt-oss-120b)**.
 
-When your code fails, DebugSphere automatically:
+When your code fails, CodeAI automatically:
 1. Detects the error and exit code from the isolated execution
 2. Sends the code + stderr to NVIDIA's AI API via streaming SSE
 3. Streams back a chain-of-thought explanation and concrete fix suggestion
