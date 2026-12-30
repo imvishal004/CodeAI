@@ -1,4 +1,4 @@
-# 🐛 CodeAI — AI-Powered Cloud Code Execution & Debugging Platform
+Fdebug# 🐛 CodeAI — AI-Powered Cloud Code Execution & Debugging Platform
 
 > Write, run, and debug code in the cloud with automatic AI-powered error analysis.
 > Supports Python, Java, C++, and JavaScript — all inside secure isolated containers.
@@ -193,7 +193,7 @@ User submits code → isolatedExecutor runs it via child_process
 
 ## 💡 Smart Input Detection
 
-DebugSphere scans your code for stdin read calls **before** execution.
+CodeAI scans your code for stdin read calls **before** execution.
 If found and stdin is empty, it shows a modal to collect input first.
 This prevents `EOFError`, `NoSuchElementException`, and similar stdin errors.
 
@@ -240,7 +240,7 @@ detectInputCalls(code, language)
 ## 📁 Project Structure
 
 ```
-DebugSphere/
+CodeAI/
 ├── render.yaml                         # Render deployment config
 ├── README.md
 │
@@ -285,7 +285,7 @@ DebugSphere/
         │   ├── CodeEditor.jsx           # Monaco editor (h-full fix)
         │   ├── InputModal.jsx           # Smart stdin prompt
         │   ├── LanguageSelector.jsx
-        │   ├── Navbar.jsx               # DebugSphere branding
+        │   ├── Navbar.jsx               # CodeAI branding
         │   ├── OutputConsole.jsx        # Output + AI panel integrated
         │   ├── ProtectedRoute.jsx
         │   └── StatsCard.jsx
@@ -323,8 +323,8 @@ DebugSphere/
 ### Step 1 — Clone
 
 ```bash
-git clone https://github.com/yourname/debugsphere.git
-cd debugsphere
+git clone https://github.com/yourname/CodeAI.git
+cd CodeAI
 ```
 
 ### Step 2 — Start local infrastructure
@@ -377,7 +377,7 @@ npm run dev
 
 ```bash
 # ══════════════════════════════════════════════════════════
-# DebugSphere — Backend Environment Variables
+# CodeAI — Backend Environment Variables
 # ══════════════════════════════════════════════════════════
 
 # ── Server ──────────────────────────────────────────────
@@ -385,7 +385,7 @@ PORT=5000
 FRONTEND_URL=http://localhost:5173
 
 # ── MongoDB Atlas ────────────────────────────────────────
-MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/debugsphere
+MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/CodeAI
 
 # ── Redis — Upstash (use REDIS_URL for cloud) ────────────
 REDIS_URL=rediss://default:TOKEN@host.upstash.io:6379
@@ -396,8 +396,8 @@ JWT_EXPIRES_IN=7d
 
 # ── Execution Engine (isolatedExecutor) ──────────────────
 EXECUTION_TIMEOUT=10000          # ms
-HOST_TEMP_DIR=/tmp/debugsphere   # Linux/Render
-# HOST_TEMP_DIR=C:/tmp/debugsphere  # Windows local dev
+HOST_TEMP_DIR=/tmp/CodeAI   # Linux/Render
+# HOST_TEMP_DIR=C:/tmp/CodeAI  # Windows local dev
 
 # ── NVIDIA NIM AI ────────────────────────────────────────
 NVIDIA_API_KEY=nvapi-xxxxxxxxxxxxxxxxxxxx
@@ -423,7 +423,7 @@ AI_ENABLED=true
 VITE_API_URL=http://localhost:5000/api
 
 # Production
-# VITE_API_URL=https://debugsphere-api.onrender.com/api
+# VITE_API_URL=https://CodeAI-api.onrender.com/api
 ```
 
 ---
@@ -557,7 +557,7 @@ Error handling: all spawn errors resolve() — worker never crashes
 ```yaml
 services:
   - type: web
-    name: debugsphere-api
+    name: CodeAI-api
     runtime: node
     rootDir: backend
     buildCommand: npm install
@@ -582,7 +582,7 @@ services:
       - key: EXECUTION_TIMEOUT
         value: 10000
       - key: HOST_TEMP_DIR
-        value: /tmp/debugsphere
+        value: /tmp/CodeAI
       - key: NVIDIA_API_KEY
         sync: false
       - key: AI_MODEL
@@ -640,7 +640,7 @@ git push origin main
 #    Subsequent boots use cached /tmp/jdk if still warm
 
 # 5. Update frontend env:
-#    VITE_API_URL=https://debugsphere-api.onrender.com/api
+#    VITE_API_URL=https://CodeAI-api.onrender.com/api
 
 # 6. Deploy frontend to Vercel:
 cd frontend && npx vercel --prod
@@ -650,7 +650,7 @@ cd frontend && npx vercel --prod
 
 ```
 [start.js] ════════════════════════════════════════════
-[start.js]   DebugSphere startup
+[start.js]   CodeAI startup
 [start.js]   Node: v20.x.x
 [start.js] ════════════════════════════════════════════
 [start.js] ☕  Java not found — downloading portable JDK...
@@ -686,14 +686,14 @@ services:
 
   mongodb:
     image: mongo:7.0
-    container_name: debugsphere-mongo
+    container_name: CodeAI-mongo
     restart: unless-stopped
     ports:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
     environment:
-      MONGO_INITDB_DATABASE: debugsphere
+      MONGO_INITDB_DATABASE: CodeAI
     healthcheck:
       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -702,7 +702,7 @@ services:
 
   redis:
     image: redis:7.2-alpine
-    container_name: debugsphere-redis
+    container_name: CodeAI-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
@@ -793,16 +793,16 @@ git push origin feature/your-feature
 
 ## 📄 License
 
-MIT © 2026 DebugSphere
+MIT © 2026 CodeAI
 
 ---
 
 <div align="center">
 
-**DebugSphere** — Write code. Break things. Let AI fix it.
+**CodeAI** — Write code. Break things. Let AI fix it.
 
 Built with Node.js · React · MongoDB · Redis · NVIDIA NIM · Render
 
-**[⬆ Back to top](#-debugsphere--ai-powered-cloud-code-execution--debugging-platform)**
+**[⬆ Back to top](#-CodeAI--ai-powered-cloud-code-execution--debugging-platform)**
 
 </div>
