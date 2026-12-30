@@ -12,7 +12,7 @@ export default function LanguageSelector({ value, onChange }) {
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+        className="bg-white border border-slate-700 text-slate-200 text-sm rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-600 focus:border-transparent outline-none"
       >
         {LANGUAGES.map((lang) => (
           <option key={lang.value} value={lang.value}>

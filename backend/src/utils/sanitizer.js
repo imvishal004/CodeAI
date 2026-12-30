@@ -30,13 +30,16 @@ function sanitizeCode(code) {
   }
 
   const warnings = [];
+  const unsafePatterns = [];
   for (const pattern of BLOCKED_PATTERNS) {
     if (pattern.test(code)) {
-      warnings.push(`Potentially unsafe pattern detected: ${pattern.source}`);
+      const message = `Potentially unsafe pattern detected: ${pattern.source}`;
+      warnings.push(message);
+      unsafePatterns.push(message);
     }
   }
 
-  return { sanitized: code.trim(), warnings };
+  return { sanitized: code.trim(), warnings, unsafePatterns };
 }
 
 function sanitizeInput(input) {

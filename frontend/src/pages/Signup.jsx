@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { Zap, User, Mail, Lock, Loader2 } from "lucide-react";
+import { Terminal, User, Mail, Lock, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 
 export default function Signup() {
@@ -28,14 +28,14 @@ export default function Signup() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950">
+    <div className="min-h-screen flex items-center justify-center px-4 bg-[#F6F8F6]">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 text-3xl font-bold text-white mb-2">
-            <Zap className="w-8 h-8 text-indigo-400" />
-            Cloud<span className="text-indigo-400">ExecX</span>
+          <div className="inline-flex items-center gap-2 text-3xl font-bold text-slate-900 mb-2">
+            <Terminal className="w-8 h-8 text-teal-700" />
+            Run On
           </div>
-          <p className="text-slate-400">Create your free account</p>
+          <p className="text-slate-400">Code. Execute. Understand. Improve.</p>
         </div>
 
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
@@ -51,7 +51,7 @@ export default function Signup() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                  className="w-full bg-white border border-slate-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 focus:ring-2 focus:ring-teal-600 focus:border-transparent outline-none"
                   placeholder="John Doe"
                 />
               </div>
@@ -66,7 +66,7 @@ export default function Signup() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                  className="w-full bg-white border border-slate-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 focus:ring-2 focus:ring-teal-600 focus:border-transparent outline-none"
                   placeholder="you@example.com"
                 />
               </div>
@@ -81,7 +81,7 @@ export default function Signup() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                  className="w-full bg-white border border-slate-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 focus:ring-2 focus:ring-teal-600 focus:border-transparent outline-none"
                   placeholder="••••••••"
                 />
               </div>
@@ -90,7 +90,7 @@ export default function Signup() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-medium py-2.5 rounded-lg transition flex items-center justify-center gap-2"
+              className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white font-medium py-2.5 rounded-lg transition flex items-center justify-center gap-2"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
               {loading ? "Creating…" : "Create Account"}
@@ -99,7 +99,7 @@ export default function Signup() {
 
           <p className="mt-6 text-center text-sm text-slate-400">
             Already have an account?{" "}
-            <Link to="/login" className="text-indigo-400 hover:text-indigo-300 font-medium">
+            <Link to="/login" className="text-teal-700 hover:text-teal-800 font-medium">
               Sign in
             </Link>
           </p>

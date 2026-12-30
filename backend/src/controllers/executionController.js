@@ -1,4 +1,5 @@
 const Execution = require("../models/Execution");
+const DebugSession = require("../models/DebugSession");
 const { addExecutionJob } = require("../services/queueService");
 const { sanitizeCode, sanitizeInput } = require("../utils/sanitizer");
 const { analyzeError } = require("../services/aiService"); // ← NEW
@@ -7,7 +8,14 @@ const { analyzeError } = require("../services/aiService"); // ← NEW
 
 exports.execute = async (req, res, next) => {
   try {
-    const { language, code, input, codeSnippetId } = req.body;
+    const {
+      language,
+      code,
+      input,
+      codeSnippetId,
+      originalExecutionId,
+      debugSessionId,
+    } = req.body;
 
     if (!language || !code) {
       return res
@@ -23,8 +31,54 @@ exports.execute = async (req, res, next) => {
       });
     }
 
-    const { sanitized: safeCode, warnings } = sanitizeCode(code);
+    const { sanitized: safeCode, warnings, unsafePatterns } = sanitizeCode(code);
+    if (unsafePatterns.length) {
+      return res.status(400).json({
+        success: false,
+        message: "Code contains a blocked unsafe pattern",
+        warnings,
+      });
+    }
     const safeInput = sanitizeInput(input);
+
+    let debugSession = null;
+    let originalExecution = null;
+    if (originalExecutionId) {
+      originalExecution = await Execution.findOne({
+        _id: originalExecutionId,
+        userId: req.user._id,
+      });
+      if (!originalExecution) {
+        return res.status(404).json({
+          success: false,
+          message: "Original debugging execution not found",
+        });
+      }
+
+      debugSession = debugSessionId
+        ? await DebugSession.findOne({
+          _id: debugSessionId,
+          userId: req.user._id,
+        })
+        : await DebugSession.findOne({
+          originalExecutionId: originalExecution._id,
+          userId: req.user._id,
+        });
+
+      if (!debugSession) {
+        debugSession = await DebugSession.create({
+          userId: req.user._id,
+          originalExecutionId: originalExecution._id,
+          originalCode: originalExecution.code,
+          language: originalExecution.language,
+          currentCode: safeCode,
+          diagnosis: originalExecution.aiDebug,
+          patch: safeCode,
+          diff: originalExecution.aiDebug?.diff || "",
+          attempts: [],
+        });
+      }
+    }
 
     const execution = await Execution.create({
       userId:        req.user._id,
@@ -33,7 +87,22 @@ exports.execute = async (req, res, next) => {
       code:          safeCode,
       input:         safeInput,
       status:        "queued",
+      debugSessionId: debugSession?._id || null,
+      originalExecutionId: originalExecution?._id || null,
+      isVerification: Boolean(originalExecution),
     });
+
+    if (debugSession) {
+      debugSession.currentExecutionId = execution._id;
+      debugSession.currentCode = safeCode;
+      debugSession.patch = safeCode;
+      debugSession.status = "active";
+      debugSession.attempts.push({
+        executionId: execution._id,
+        code: safeCode,
+      });
+      await debugSession.save();
+    }
 
     await addExecutionJob({
       executionId: execution._id.toString(),
@@ -98,7 +167,7 @@ exports.getStats = async (req, res, next) => {
   try {
     const userId = req.user._id;
 
-    const [total, completed, failed, timeout, langAgg, avgRuntime] =
+    const [total, completed, failed, timeout, langAgg, avgRuntime, sessionAgg] =
       await Promise.all([
         Execution.countDocuments({ userId }),
         Execution.countDocuments({ userId, status: "completed" }),
@@ -111,6 +180,23 @@ exports.getStats = async (req, res, next) => {
         Execution.aggregate([
           { $match: { userId, status: "completed" } },
           { $group: { _id: null, avg: { $avg: "$runtime" } } },
+        ]),
+        DebugSession.aggregate([
+          { $match: { userId } },
+          { $group: {
+            _id: null,
+            sessions: { $sum: 1 },
+            fixAttempts: { $sum: { $size: { $ifNull: ["$attempts", []] } } },
+            verifiedFixes: { $sum: { $size: {
+              $filter: {
+                input: { $ifNull: ["$attempts", []] },
+                as: "attempt",
+                cond: { $eq: ["$$attempt.status", "verified"] },
+              },
+            } } },
+            generated: { $sum: "$testsGenerated" },
+            passed: { $sum: "$testsPassed" },
+          } },
         ]),
       ]);
 
@@ -125,6 +211,15 @@ exports.getStats = async (req, res, next) => {
         failed,
         timeout,
         averageRuntime: Math.round(avgRuntime[0]?.avg || 0),
+        successRate: total ? Math.round((completed / total) * 100) : 0,
+        debugSessions: sessionAgg[0]?.sessions || 0,
+        fixAttempts: sessionAgg[0]?.fixAttempts || 0,
+        verifiedFixes: sessionAgg[0]?.verifiedFixes || 0,
+        aiFixSuccessRate: sessionAgg[0]?.fixAttempts
+          ? Math.round((sessionAgg[0].verifiedFixes / sessionAgg[0].fixAttempts) * 100)
+          : 0,
+        testsGenerated: sessionAgg[0]?.generated || 0,
+        testsPassed: sessionAgg[0]?.passed || 0,
         languageBreakdown,
       },
     });
@@ -205,8 +300,14 @@ exports.analyzeWithAI = async (req, res, next) => {
     // Use findByIdAndUpdate + { new: true } to return updated doc
     const aiDebugPayload = {
       triggered:   true,
+      diagnosis:   aiResult.diagnosis,
+      rootCause:   aiResult.rootCause,
+      affectedLine: aiResult.affectedLine,
+      severity:    aiResult.severity,
       explanation: aiResult.explanation,
       suggestion:  aiResult.suggestion,
+      patchedCode: aiResult.patchedCode,
+      diff:        aiResult.diff,
       model:       aiResult.model,
       tokensUsed:  aiResult.tokensUsed,
       analyzedAt:  new Date(),

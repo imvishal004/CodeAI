@@ -4,6 +4,7 @@ import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 import Editor from "./pages/Editor";
 import History from "./pages/History";
+import DebugSession from "./pages/DebugSession";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
 import { useAuth } from "./context/AuthContext";
@@ -12,7 +13,7 @@ export default function App() {
   const { user } = useAuth();
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col">
+    <div className="min-h-screen bg-[#F6F8F6] flex flex-col">
       {user && <Navbar />}
       <main className="flex-1">
         <Routes>
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/editor" element={<ProtectedRoute><Editor /></ProtectedRoute>} />
           <Route path="/editor/:id" element={<ProtectedRoute><Editor /></ProtectedRoute>} />
           <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
+          <Route path="/debug-sessions/:id" element={<ProtectedRoute><DebugSession /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to={user ? "/dashboard" : "/login"} />} />
         </Routes>
       </main>

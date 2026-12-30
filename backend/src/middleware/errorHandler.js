@@ -14,10 +14,16 @@ function errorHandler(err, _req, res, _next) {
     return res.status(401).json({ success: false, message: "Invalid token" });
   }
 
-  res.status(err.statusCode || 500).json({
+  const response = {
     success: false,
     message: err.message || "Internal server error",
-  });
+  };
+  if (err.infrastructure) {
+    response.code = err.code || "INFRASTRUCTURE_UNAVAILABLE";
+    response.infrastructure = true;
+  }
+
+  res.status(err.statusCode || 500).json(response);
 }
 
 module.exports = errorHandler;

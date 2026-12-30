@@ -82,8 +82,8 @@ export default function InputModal({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 bg-slate-800 border-b border-slate-700">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 bg-indigo-600/20 rounded-lg">
-              <Terminal className="w-4 h-4 text-indigo-400" />
+            <div className="p-1.5 bg-teal-50 rounded-lg">
+              <Terminal className="w-4 h-4 text-teal-700" />
             </div>
             <div>
               <h2 className="text-sm font-semibold text-slate-200">
@@ -91,7 +91,7 @@ export default function InputModal({
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
                 Your code calls{" "}
-                <code className="text-indigo-400 bg-indigo-900/30 px-1 rounded">
+                <code className="text-teal-700 bg-teal-50 px-1 rounded">
                   {inputFnName}
                 </code>{" "}
                 {detectedInputs > 1
@@ -136,7 +136,7 @@ export default function InputModal({
                     flex-1 bg-slate-800 border border-slate-700
                     rounded-lg px-3 py-2 text-sm font-mono
                     text-slate-200 placeholder-slate-600
-                    focus:ring-2 focus:ring-indigo-500
+                    focus:ring-2 focus:ring-teal-600
                     focus:border-transparent outline-none
                     transition-colors
                   "
@@ -160,7 +160,7 @@ export default function InputModal({
             onClick={addLine}
             className="
               flex items-center gap-1.5 text-xs text-slate-400
-              hover:text-indigo-400 transition-colors mt-1
+              hover:text-teal-700 transition-colors mt-1
             "
           >
             <Plus className="w-3.5 h-3.5" />

@@ -9,6 +9,7 @@ const errorHandler    = require("./src/middleware/errorHandler");
 const authRoutes      = require("./src/routes/authRoutes");
 const codeRoutes      = require("./src/routes/codeRoutes");
 const executionRoutes = require("./src/routes/executionRoutes");
+const debugSessionRoutes = require("./src/routes/debugSessionRoutes");
 
 // ── Import worker starter ──────────────────────────────────
 // Worker runs in the same process as the API server.
@@ -28,6 +29,7 @@ const ALLOWED_ORIGINS = [
   "http://localhost:5173",
   "http://localhost:5174",
   "http://localhost:3000",
+  "http://127.0.0.1:3000",
   "http://127.0.0.1:5173",
   "http://127.0.0.1:5174",
   process.env.FRONTEND_URL,
@@ -61,7 +63,7 @@ app.use(express.urlencoded({ extended: true }));
 app.get("/api/health", (_req, res) =>
   res.json({
     status:  "ok",
-    service: "debugsphere-api",
+    service: "runon-api",
     time:    new Date(),
     node:    process.version,
     env:     process.env.NODE_ENV || "development",
@@ -72,6 +74,7 @@ app.get("/api/health", (_req, res) =>
 app.use("/api/auth",       authRoutes);
 app.use("/api/code",       codeRoutes);
 app.use("/api/executions", executionRoutes);
+app.use("/api/debug-sessions", debugSessionRoutes);
 
 // ── Error handler ──────────────────────────────────────────
 app.use(errorHandler);

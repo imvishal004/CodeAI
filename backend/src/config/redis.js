@@ -17,24 +17,25 @@ let redisClient = null;
 function getRedisConnection() {
   if (redisClient) return redisClient;
 
-  if (process.env.REDIS_URL) {
-    // ── Upstash / Cloud Redis (TLS) ────────────────────
-    // REDIS_URL format: rediss://default:TOKEN@host:port
-    // "rediss://" (double-s) means TLS is required.
-    // Upstash uses self-signed certs so rejectUnauthorized: false
-    console.log("🔴  Connecting to Redis via REDIS_URL (Upstash)...");
+  const redisUrl = process.env.REDIS_URL;
+  if (redisUrl && (redisUrl.startsWith("redis://") || redisUrl.startsWith("rediss://"))) {
+    const usesTls = redisUrl.startsWith("rediss://");
+    console.log(
+      `🔴  Connecting to Redis via REDIS_URL (${usesTls ? "TLS" : "plain"})...`
+    );
 
-    redisClient = new IORedis(process.env.REDIS_URL, {
+    redisClient = new IORedis(redisUrl, {
       // ── Required by BullMQ ─────────────────────────
       maxRetriesPerRequest: null,
 
       // ── Required for Upstash ───────────────────────
       enableReadyCheck: false,
 
-      // ── TLS for Upstash ────────────────────────────
-      tls: {
-        rejectUnauthorized: false,
-      },
+      ...(usesTls ? {
+        tls: {
+          rejectUnauthorized: false,
+        },
+      } : {}),
 
       // ── Reconnect strategy ─────────────────────────
       retryStrategy: (times) => {

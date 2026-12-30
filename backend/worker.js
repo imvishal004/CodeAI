@@ -3,6 +3,7 @@ const { Worker }       = require("bullmq");
 const connectDB        = require("./src/config/database");
 const { getRedisConnection } = require("./src/config/redis");
 const Execution        = require("./src/models/Execution");
+const DebugSession     = require("./src/models/DebugSession");
 const { analyzeError } = require("./src/services/aiService");
 const { executeInDocker } = require("./src/services/isolatedExecutor");
 
@@ -70,8 +71,14 @@ async function startWorker() {
 
           updatePayload.aiDebug = {
             triggered:   true,
+            diagnosis:   aiResult.diagnosis,
+            rootCause:   aiResult.rootCause,
+            affectedLine: aiResult.affectedLine,
+            severity:    aiResult.severity,
             explanation: aiResult.explanation,
             suggestion:  aiResult.suggestion,
+            patchedCode: aiResult.patchedCode,
+            diff:        aiResult.diff,
             model:       aiResult.model,
             tokensUsed:  aiResult.tokensUsed,
             analyzedAt:  new Date(),
@@ -92,6 +99,38 @@ async function startWorker() {
 
         // ── Step 6: Persist result ────────────────────────
         await Execution.findByIdAndUpdate(executionId, updatePayload);
+
+        const execution = await Execution.findById(executionId).select(
+          "isVerification debugSessionId"
+        );
+        if (execution?.isVerification && execution.debugSessionId) {
+          const verificationStatus = finalStatus === "completed"
+            ? "verified"
+            : finalStatus === "failed" || finalStatus === "timeout"
+            ? "failed"
+            : "not_verified";
+
+          await DebugSession.findByIdAndUpdate(execution.debugSessionId, {
+            status: verificationStatus === "verified" ? "verified" : "failed",
+            verification: {
+              status: verificationStatus,
+              stdout: result.stdout,
+              stderr: result.stderr,
+              exitCode: result.exitCode,
+              runtime: result.executionTime,
+              completedAt: new Date(),
+            },
+            $set: {
+              "attempts.$[attempt].status": verificationStatus,
+              "attempts.$[attempt].stdout": result.stdout,
+              "attempts.$[attempt].stderr": result.stderr,
+              "attempts.$[attempt].exitCode": result.exitCode,
+              "attempts.$[attempt].runtime": result.executionTime,
+            },
+          }, {
+            arrayFilters: [{ "attempt.executionId": executionId }],
+          });
+        }
 
         console.log(
           `✅  Job ${job.id} finished in ${result.executionTime}ms`

@@ -2,11 +2,11 @@
 // aiService.js
 //
 // AI provider : NVIDIA NIM
-// Model       : openai/gpt-oss-120b
+// Model       : deepseek-ai/deepseek-coder-6.7b-instruct
 // base_url    : https://integrate.api.nvidia.com/v1
 //
 // Mirrors your Python snippet exactly:
-//   model       = "openai/gpt-oss-120b"
+//   model       = "deepseek-ai/deepseek-coder-6.7b-instruct"
 //   temperature = 1
 //   top_p       = 1
 //   max_tokens  = 4096
@@ -19,7 +19,7 @@ const https = require("https");
 // ── Configuration ─────────────────────────────────────────────
 const CONFIG = {
   apiKey:   process.env.NVIDIA_API_KEY || "",
-  model:    process.env.AI_MODEL       || "openai/gpt-oss-120b",
+  model:    process.env.AI_MODEL       || "deepseek-ai/deepseek-coder-6.7b-instruct",
 
   // NVIDIA NIM endpoint
   baseHost: "integrate.api.nvidia.com",
@@ -51,8 +51,9 @@ function buildMessages(language, code, errorText, exitCode) {
     `- Reference exact line numbers or symbols when possible.\n` +
     `- Keep explanation under 200 words.\n` +
     `- Keep suggestion under 300 words.\n` +
-    `- Respond with ONLY a raw JSON object, no markdown, no extra text:\n` +
-    `  {"explanation":"...","suggestion":"..."}`;
+    `- Respond with ONLY a raw JSON object, no markdown, no extra text.\n` +
+    `- Include corrected full source only when you can make a safe fix.\n` +
+    `  {"diagnosis":"...","rootCause":"...","affectedLine":null,"severity":"low|medium|high|critical","explanation":"...","suggestion":"...","patchedCode":"","diff":""}`;
 
   const userPrompt =
     `Language: ${language}\n` +
@@ -336,14 +337,22 @@ function parseAIResponse(content) {
   }
 
   return {
+    diagnosis:    (parsed.diagnosis || parsed.explanation || "").trim().slice(0, 5000),
+    rootCause:    (parsed.rootCause || "").trim().slice(0, 5000),
+    affectedLine: Number.isInteger(parsed.affectedLine) ? parsed.affectedLine : null,
+    severity:     ["low", "medium", "high", "critical"].includes(parsed.severity)
+      ? parsed.severity
+      : "",
     explanation: (parsed.explanation || "").trim().slice(0, 5000),
     suggestion:  (parsed.suggestion  || "").trim().slice(0, 5000),
+    patchedCode: (parsed.patchedCode || "").trim().slice(0, 50000),
+    diff:        (parsed.diff || "").trim().slice(0, 20000),
   };
 }
 
 // ── Main exported function ─────────────────────────────────────
 /**
- * Analyzes a failed execution using NVIDIA openai/gpt-oss-120b.
+ * Analyzes a failed execution using the configured NVIDIA NIM model.
  *
  * @param {object} params
  * @param {string} params.language  "python"|"java"|"cpp"|"javascript"
@@ -369,6 +378,12 @@ async function analyzeError({ language, code, error, exitCode }) {
       success:         false,
       explanation:     "",
       suggestion:      "",
+      diagnosis:       "",
+      rootCause:       "",
+      affectedLine:    null,
+      severity:        "",
+      patchedCode:     "",
+      diff:            "",
       model:           "",
       tokensUsed:      0,
       reasoningTokens: 0,
@@ -390,7 +405,16 @@ async function analyzeError({ language, code, error, exitCode }) {
     const rawResult = await callNvidiaAI(systemPrompt, userPrompt);
     const elapsed   = Date.now() - startTime;
 
-    const { explanation, suggestion } = parseAIResponse(rawResult.content);
+    const {
+      diagnosis,
+      rootCause,
+      affectedLine,
+      severity,
+      explanation,
+      suggestion,
+      patchedCode,
+      diff,
+    } = parseAIResponse(rawResult.content);
 
     console.log(
       `✅  AI analysis complete in ${(elapsed / 1000).toFixed(1)}s — ` +
@@ -402,6 +426,12 @@ async function analyzeError({ language, code, error, exitCode }) {
       success:         true,
       explanation,
       suggestion,
+      diagnosis,
+      rootCause,
+      affectedLine,
+      severity,
+      patchedCode,
+      diff,
       model:           rawResult.modelUsed,
       tokensUsed:      rawResult.tokensUsed,
       reasoningTokens: rawResult.reasoningContent?.length || 0,
@@ -423,4 +453,108 @@ async function analyzeError({ language, code, error, exitCode }) {
   }
 }
 
-module.exports = { analyzeError };
+async function requestAgentDecision({ systemPrompt, userPrompt }) {
+  if (!CONFIG.enabled) {
+    return {
+      success: false,
+      decision: null,
+      model: "",
+      tokensUsed: 0,
+      error: "AI debugging is disabled (AI_ENABLED=false)",
+    };
+  }
+
+  try {
+    const rawResult = await callNvidiaAI(systemPrompt, userPrompt);
+    const content = rawResult.content
+      .replace(/<think>[\s\S]*?<\/think>/gi, "")
+      .trim();
+    const firstBrace = content.indexOf("{");
+    const lastBrace = content.lastIndexOf("}");
+    const decision = JSON.parse(content.slice(firstBrace, lastBrace + 1));
+
+    return {
+      success: true,
+      decision,
+      model: rawResult.modelUsed,
+      tokensUsed: rawResult.tokensUsed,
+      error: "",
+    };
+  } catch (err) {
+    return {
+      success: false,
+      decision: null,
+      model: CONFIG.model,
+      tokensUsed: 0,
+      error: err.message,
+    };
+  }
+}
+
+async function generateTests({ language, code, diagnosis }) {
+  if (!CONFIG.enabled) {
+    return {
+      success: false,
+      tests: [],
+      model: "",
+      tokensUsed: 0,
+      error: "AI debugging is disabled (AI_ENABLED=false)",
+    };
+  }
+
+  const systemPrompt = [
+    `You generate focused black-box tests for ${language} code.`,
+    "Return only a raw JSON object in this exact shape:",
+    '{"tests":[{"input":"...","description":"..."}]}',
+    "Generate at most 5 useful tests, including an edge case when possible.",
+    "Inputs must be plain stdin strings. Do not include markdown or code fences.",
+  ].join("\n");
+  const userPrompt = [
+    `Diagnosis: ${diagnosis || "No diagnosis available"}`,
+    "--- SOURCE ---",
+    code,
+  ].join("\n");
+
+  try {
+    const rawResult = await callNvidiaAI(systemPrompt, userPrompt);
+    const content = rawResult.content
+      .replace(/<think>[\s\S]*?<\/think>/gi, "")
+      .trim()
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/, "")
+      .replace(/```\s*$/, "")
+      .trim();
+    const firstBrace = content.indexOf("{");
+    const lastBrace = content.lastIndexOf("}");
+    const parsed = JSON.parse(content.slice(firstBrace, lastBrace + 1));
+    const tests = Array.isArray(parsed.tests)
+      ? parsed.tests
+          .filter((test) => test && typeof test.input === "string")
+          .slice(0, 5)
+          .map((test) => ({
+            input: test.input.slice(0, 10000),
+            description: typeof test.description === "string"
+              ? test.description.slice(0, 500)
+              : "Generated test",
+          }))
+      : [];
+
+    return {
+      success: true,
+      tests,
+      model: rawResult.modelUsed,
+      tokensUsed: rawResult.tokensUsed,
+      error: "",
+    };
+  } catch (err) {
+    return {
+      success: false,
+      tests: [],
+      model: CONFIG.model,
+      tokensUsed: 0,
+      error: err.message,
+    };
+  }
+}
+
+module.exports = { analyzeError, requestAgentDecision, generateTests };

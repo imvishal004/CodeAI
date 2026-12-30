@@ -42,8 +42,8 @@ export function AuthProvider({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#F6F8F6] flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-teal-700 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }

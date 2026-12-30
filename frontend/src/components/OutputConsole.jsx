@@ -3,9 +3,16 @@ import AIDebugPanel from "./AIDebugPanel";
 
 export default function OutputConsole({
   result,
+  debugResult,
+  verification,
   isRunning,
   isAnalyzing,
   onAnalyze,
+  onApplyFix,
+  onRetryVerification,
+  agentRun,
+  isAgentRunning,
+  onRunAgent,
 }) {
   const statusIcon = () => {
     if (isRunning)
@@ -26,10 +33,8 @@ export default function OutputConsole({
   };
 
   const showAIPanel =
-    !isRunning &&
-    result &&
-    result.status === "failed" &&
-    result._id;
+    !isRunning && (debugResult?._id || (result?.status === "failed" && result?._id));
+  const panelResult = debugResult || result;
 
   return (
     // ── Outer wrapper — fills available height ─────────────
@@ -85,10 +90,16 @@ export default function OutputConsole({
         {showAIPanel && (
           <div className="border-t border-slate-700 overflow-auto flex-1 min-h-0">
             <AIDebugPanel
-              aiDebug={result.aiDebug}
-              executionId={result._id}
+              aiDebug={panelResult.aiDebug}
+              executionId={panelResult._id}
+              verification={verification}
               isAnalyzing={isAnalyzing}
               onAnalyze={onAnalyze}
+              onApplyFix={onApplyFix}
+              onRetryVerification={onRetryVerification}
+              agentRun={agentRun}
+              isAgentRunning={isAgentRunning}
+              onRunAgent={onRunAgent}
             />
           </div>
         )}

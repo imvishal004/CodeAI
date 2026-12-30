@@ -3,10 +3,8 @@ import axios from "axios";
 // Get backend URL from environment
 let baseURL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-// Remove trailing slash if exists
-if (baseURL.endsWith("/")) {
-  baseURL = baseURL.slice(0, -1);
-}
+// Normalize both host-only and host-plus-/api environment values.
+baseURL = baseURL.replace(/\/+$/, "").replace(/\/api$/, "");
 
 // Create axios instance
 const api = axios.create({

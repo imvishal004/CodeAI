@@ -26,6 +26,17 @@ const aiDebugSchema = new mongoose.Schema(
         maxlength: 5000,
     },
 
+    diagnosis: { type: String, default: "", maxlength: 5000 },
+    rootCause: { type: String, default: "", maxlength: 5000 },
+    affectedLine: { type: Number, default: null },
+    severity: {
+      type: String,
+      enum: ["low", "medium", "high", "critical", ""],
+      default: "",
+    },
+    patchedCode: { type: String, default: "", maxlength: 50000 },
+    diff: { type: String, default: "", maxlength: 20000 },
+
     // Which AI model produced this result (e.g. "gpt-4o-mini")
     model: {
       type: String,
@@ -69,6 +80,17 @@ const executionSchema = new mongoose.Schema(
       ref: "CodeSnippet",
       default: null,
     },
+    debugSessionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "DebugSession",
+      default: null,
+    },
+    originalExecutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Execution",
+      default: null,
+    },
+    isVerification: { type: Boolean, default: false },
     language: {
       type: String,
       required: true,

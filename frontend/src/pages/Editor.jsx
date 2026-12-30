@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import CodeEditor from "../components/CodeEditor";
 import LanguageSelector from "../components/LanguageSelector";
@@ -7,11 +7,12 @@ import OutputConsole from "../components/OutputConsole";
 import InputModal from "../components/InputModal";
 import { Play, Save, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { DEMO_EXAMPLES } from "../data/demoExamples";
 
 const BOILERPLATE = {
   python: `# Python 3
 name = input("Enter your name: ")
-print(f"Hello, {name}! Welcome to DebugSphere.")
+print(f"Hello, {name}! Welcome to Run On.")
 `,
   java: `// Java 17
 import java.util.Scanner;
@@ -21,7 +22,7 @@ public class Main {
         Scanner sc = new Scanner(System.in);
         System.out.print("Enter your name: ");
         String name = sc.nextLine();
-        System.out.println("Hello, " + name + "! Welcome to DebugSphere.");
+        System.out.println("Hello, " + name + "! Welcome to Run On.");
     }
 }
 `,
@@ -34,7 +35,7 @@ int main() {
     string name;
     cout << "Enter your name: ";
     getline(cin, name);
-    cout << "Hello, " << name << "! Welcome to DebugSphere." << endl;
+    cout << "Hello, " << name << "! Welcome to Run On." << endl;
     return 0;
 }
 `,
@@ -42,7 +43,7 @@ int main() {
 const rl = readline.createInterface({ input: process.stdin });
 
 rl.question('Enter your name: ', (name) => {
-  console.log(\`Hello, \${name}! Welcome to DebugSphere.\`);
+  console.log(\`Hello, \${name}! Welcome to Run On.\`);
   rl.close();
 });
 `,
@@ -80,12 +81,18 @@ function detectInputCalls(code, language) {
 
 export default function Editor() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
 
   const [language,       setLanguage]       = useState("python");
   const [code,           setCode]           = useState(BOILERPLATE.python);
   const [input,          setInput]          = useState("");
   const [title,          setTitle]          = useState("Untitled");
   const [result,         setResult]         = useState(null);
+  const [debugResult,    setDebugResult]    = useState(null);
+  const [verification,   setVerification]   = useState(null);
+  const [verificationCode, setVerificationCode] = useState("");
+  const [agentRun,       setAgentRun]       = useState(null);
+  const [isAgentRunning,  setIsAgentRunning] = useState(false);
   const [isRunning,      setIsRunning]      = useState(false);
   const [isSaving,       setIsSaving]       = useState(false);
   const [snippetId,      setSnippetId]      = useState(id || null);
@@ -107,6 +114,31 @@ export default function Editor() {
     }
   }, [id]);
 
+  useEffect(() => {
+    const demo = searchParams.get("demo");
+    if (!id && demo && DEMO_EXAMPLES[demo]) {
+      const example = DEMO_EXAMPLES[demo];
+      setLanguage(example.language);
+      setCode(example.code);
+      setInput(example.input);
+      setTitle(example.title);
+    }
+  }, [id, searchParams]);
+
+  useEffect(() => {
+    const sessionId = searchParams.get("session");
+    if (!id && sessionId) {
+      api.get(`/debug-sessions/${sessionId}`)
+        .then((response) => {
+          const session = response.data.data;
+          setLanguage(session.language);
+          setCode(session.currentCode || session.originalCode);
+          setTitle(`Debug Session ${session._id.slice(-6).toUpperCase()}`);
+        })
+        .catch(() => toast.error("Debug session not found"));
+    }
+  }, [id, searchParams]);
+
   const handleLanguageChange = (lang) => {
     setLanguage(lang);
     if (!id && Object.values(BOILERPLATE).includes(code)) {
@@ -114,7 +146,7 @@ export default function Editor() {
     }
   };
 
-  const pollResult = useCallback(async (executionId) => {
+  const pollResult = useCallback(async (executionId, onComplete) => {
     const MAX = 60;
     for (let i = 0; i < MAX; i++) {
       await new Promise((r) => setTimeout(r, 1000));
@@ -124,6 +156,7 @@ export default function Editor() {
         if (["completed", "failed", "timeout"].includes(exec.status)) {
           setResult(exec);
           setIsRunning(false);
+          onComplete?.(exec);
           return;
         }
       } catch { break; }
@@ -132,20 +165,33 @@ export default function Editor() {
     setIsRunning(false);
   }, []);
 
-  const runExecution = async (stdinInput) => {
+  const runExecution = async (stdinInput, codeToRun = code, options = {}) => {
     setIsRunning(true);
     setResult(null);
-    setIsAnalyzing(false);
+    if (!options.isVerification) {
+      setDebugResult(null);
+      setVerification(null);
+      setIsAnalyzing(false);
+    }
     try {
       const res = await api.post("/executions", {
         language,
-        code,
+        code: codeToRun,
         input:         stdinInput,
         codeSnippetId: snippetId,
+        originalExecutionId: options.originalExecutionId,
+        debugSessionId: options.debugSessionId,
       });
       const { executionId, warnings } = res.data.data;
       if (warnings?.length) warnings.forEach((w) => toast(w, { icon: "⚠️" }));
-      pollResult(executionId);
+      pollResult(executionId, options.isVerification ? (exec) => {
+        const verificationStatus = exec.status === "completed"
+          ? "verified"
+          : ["failed", "timeout"].includes(exec.status)
+          ? "failed"
+          : "not_verified";
+        setVerification({ ...exec, status: verificationStatus });
+      } : undefined);
     } catch (err) {
       setIsRunning(false);
       toast.error(err.response?.data?.message || "Execution failed");
@@ -180,18 +226,30 @@ export default function Editor() {
   };
 
   const handleAIAnalyze = useCallback(async () => {
-    if (!result?._id) return;
+    const executionToAnalyze = verification?.status === "failed"
+      ? result
+      : debugResult || result;
+    if (!executionToAnalyze?._id) return;
     setIsAnalyzing(true);
     try {
-      const res = await api.post(`/executions/${result._id}/debug`);
+      const res = await api.post(`/executions/${executionToAnalyze._id}/debug`);
       if (res.data.success) {
         setResult((prev) => ({ ...prev, aiDebug: res.data.data.aiDebug }));
+        setDebugResult((prev) => executionToAnalyze._id === result?._id
+          ? { ...executionToAnalyze, aiDebug: res.data.data.aiDebug }
+          : prev ? { ...prev, aiDebug: res.data.data.aiDebug } : prev);
         toast.success("AI analysis complete", { icon: "🤖" });
       } else {
         setResult((prev) => ({
           ...prev,
           aiDebug: res.data.data?.aiDebug || prev?.aiDebug,
         }));
+        setDebugResult((prev) => executionToAnalyze._id === result?._id
+          ? { ...executionToAnalyze, aiDebug: res.data.data?.aiDebug || prev?.aiDebug }
+          : prev ? {
+            ...prev,
+            aiDebug: res.data.data?.aiDebug || prev?.aiDebug,
+          } : prev);
         toast.error(res.data.message || "AI analysis failed");
       }
     } catch (err) {
@@ -203,9 +261,57 @@ export default function Editor() {
     } finally {
       setIsAnalyzing(false);
     }
-  }, [result?._id]);
+  }, [debugResult, result, verification]);
 
   const inputCount = detectInputCalls(code, language);
+
+  const handleApplyFix = useCallback((patchedCode) => {
+    if (!result?._id) return;
+    setVerificationCode(patchedCode);
+    setDebugResult(result);
+    setCode(patchedCode);
+    setVerification({ status: "not_verified" });
+    runExecution(input, patchedCode, {
+      isVerification: true,
+      originalExecutionId: result._id,
+      debugSessionId: result.debugSessionId || debugResult?.debugSessionId,
+    });
+  }, [code, input, result, runExecution]);
+
+  const handleRetryVerification = useCallback(() => {
+    if (!debugResult?._id || !verificationCode) return;
+    runExecution(input, verificationCode, {
+      isVerification: true,
+      originalExecutionId: debugResult._id,
+      debugSessionId: debugResult.debugSessionId,
+    });
+  }, [debugResult, input, runExecution, verificationCode]);
+
+  const handleRunAgent = useCallback(async () => {
+    const sessionId = verification?.debugSessionId
+      || result?.debugSessionId
+      || debugResult?.debugSessionId;
+    if (!sessionId) {
+      toast.error("Apply a fix first to create a debug session");
+      return;
+    }
+
+    setIsAgentRunning(true);
+    setAgentRun({ status: "running", trace: [] });
+    try {
+      const res = await api.post(`/debug-sessions/${sessionId}/agent`, { maxSteps: 5 });
+      setAgentRun(res.data.data);
+    } catch (err) {
+      setAgentRun({
+        status: "failed",
+        message: err.response?.data?.message || "Agent could not complete",
+        trace: [],
+      });
+      toast.error("Debug agent failed");
+    } finally {
+      setIsAgentRunning(false);
+    }
+  }, [debugResult, result, verification]);
 
   return (
     <>
@@ -238,7 +344,7 @@ export default function Editor() {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 w-48 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+              className="bg-white border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 w-48 focus:ring-2 focus:ring-teal-600 focus:border-transparent outline-none"
               placeholder="Snippet title"
             />
             <LanguageSelector value={language} onChange={handleLanguageChange} />
@@ -298,7 +404,7 @@ export default function Editor() {
                   Standard Input
                 </label>
                 {inputCount > 0 && (
-                  <span className="text-[10px] bg-indigo-900/50 text-indigo-400 border border-indigo-500/30 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] bg-teal-50 text-teal-700 border border-teal-200 px-2 py-0.5 rounded-full">
                     {inputCount} input{inputCount > 1 ? "s" : ""} detected
                   </span>
                 )}
@@ -307,7 +413,7 @@ export default function Editor() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 rows={3}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg p-3 text-sm font-mono text-slate-200 placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none resize-none"
+                className="w-full bg-white border border-slate-700 rounded-lg p-3 text-sm font-mono text-slate-200 placeholder-slate-500 focus:ring-2 focus:ring-teal-600 focus:border-transparent outline-none resize-none"
                 placeholder="Enter input… or click Run"
               />
             </div>
@@ -316,9 +422,16 @@ export default function Editor() {
             <div className="flex-1 min-h-0">
               <OutputConsole
                 result={result}
+                debugResult={debugResult}
+                verification={verification}
                 isRunning={isRunning}
                 isAnalyzing={isAnalyzing}
                 onAnalyze={handleAIAnalyze}
+                onApplyFix={handleApplyFix}
+                onRetryVerification={handleRetryVerification}
+                agentRun={agentRun}
+                isAgentRunning={isAgentRunning}
+                onRunAgent={handleRunAgent}
               />
             </div>
 

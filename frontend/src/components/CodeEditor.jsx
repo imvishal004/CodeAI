@@ -19,7 +19,7 @@ export default function CodeEditor({ language, code, onChange }) {
         language={LANG_MAP[language] || "plaintext"}
         value={code}
         onChange={(val) => onChange(val || "")}
-        theme="vs-dark"
+        theme="vs"
         options={{
           fontSize:               14,
           fontFamily:             "'JetBrains Mono', 'Fira Code', monospace",

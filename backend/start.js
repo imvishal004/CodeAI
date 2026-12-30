@@ -26,7 +26,7 @@ try {
 // ── Config ─────────────────────────────────────────────────
 const JDK_DIR    = "/tmp/jdk";
 const JDK_MARKER = "/tmp/jdk/.ready";
-const TMP_DIR    = "/tmp/debugsphere";
+const TMP_DIR    = "/tmp/codeai";
 const JDK_TAR    = "/tmp/jdk17.tar.gz";
 
 // Adoptium Temurin 17 — stable portable JDK for Linux x64
@@ -199,7 +199,7 @@ function startServer() {
 // ── Main ───────────────────────────────────────────────────
 async function main() {
   log("════════════════════════════════════════════");
-  log("  DebugSphere startup");
+  log("  Run On startup");
   log(`  Node: ${process.version}`);
   log(`  Platform: ${os.platform()} ${os.arch()}`);
   log("════════════════════════════════════════════");

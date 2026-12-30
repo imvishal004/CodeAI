@@ -4,7 +4,7 @@
 services:
 
   - type: web
-    name: debugsphere-api
+    name: codeai-api
     runtime: node
     rootDir: backend
     buildCommand: npm install
@@ -30,7 +30,7 @@ services:
       - key: EXECUTION_TIMEOUT
         value: 10000
       - key: HOST_TEMP_DIR
-        value: /tmp/debugsphere
+        value: /tmp/codeai
       - key: NVIDIA_API_KEY
         sync: false
       - key: AI_MODEL
